@@ -9,7 +9,7 @@ public class Vuelo implements SequentialFileReadable, Identity{
     private String nombre_destino;
     private float distancia_km;
     private float riesgo_mortalidad;
-    private float prob_exito;
+    private double prob_exito;
     private int capacidad_flujo_diario_k;
 
     @Override
@@ -20,7 +20,7 @@ public class Vuelo implements SequentialFileReadable, Identity{
         this.nombre_destino = data[3];
         this.distancia_km = Float.parseFloat(data[4]);
         this.riesgo_mortalidad = Float.parseFloat(data[5]);
-        this.prob_exito = Float.parseFloat(data[6]);
+        this.prob_exito = Double.parseDouble(data[6]);
         this.capacidad_flujo_diario_k = Integer.parseInt(data[7]);
     }
 
@@ -72,11 +72,11 @@ public class Vuelo implements SequentialFileReadable, Identity{
         this.riesgo_mortalidad = riesgo_mortalidad;
     }
 
-    public float getProb_exito() {
+    public double getProb_exito() {
         return prob_exito;
     }
 
-    public void setProb_exito(float prob_exito) {
+    public void setProb_exito(double prob_exito) {
         this.prob_exito = prob_exito;
     }
 

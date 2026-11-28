@@ -1,6 +1,8 @@
 package practica4_eda;
 
-public class Distancia {
+import graphsDS_ESI_UCLM_v2.Identity;
+
+public class Distancia implements Identity{
     private double valor;
 
     public Distancia(double valor){
@@ -28,5 +30,10 @@ public class Distancia {
     @Override 
     public String toString(){
         return valor + "km";
+    }
+
+    @Override
+    public String getID() {
+        return String.valueOf(valor);
     }
 }

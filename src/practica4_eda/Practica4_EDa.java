@@ -3,6 +3,7 @@ package practica4_eda;
 import graphsDS_ESI_UCLM_v2.*;
 import java.io.FileNotFoundException;
 import java.util.*;
+import java.util.concurrent.LinkedBlockingQueue;
 import utils.SequentialFile;
 
 public class Practica4_EDa {
@@ -46,7 +47,7 @@ public class Practica4_EDa {
         System.out.println("Distancia media de todos los tramos de vuelo: " + suma/g.getM() + " km");
         
         Scanner sc = new Scanner(System.in);
-        Graph<Escala, Vuelo> gEcologico = null;
+        Graph<Escala, Distancia> gEcologico = null; // grafo punto 3
         boolean salir = false;
         
         while(!salir){
@@ -61,7 +62,7 @@ public class Practica4_EDa {
             String comando = partes[0].toLowerCase();
             
             switch(comando){
-                case "c":
+                case "c": // punto 3 
                     if (partes.length < 2){
                         System.out.println("Error, formato incorrecto. Su formato es c <distancia_n>");
                         break;
@@ -113,37 +114,94 @@ public class Practica4_EDa {
                                     condicion = true; // hay vuelo pero su exito es mayor que 0.95
                                 }
                                 if(condicion){
-                                    gEcologico.insertEdge(v2, v1); 
+                                    gEcologico.insertEdge(v1, v2, new Distancia(dist)); 
                                 }
                             }
                         }
                     }
 
                     System.out.println("Numero de escalas:" + gEcologico.getN());
-                    System.out.println("Numeor de tramos:" + gEcologico.getM());
+                    System.out.println("Numero de tramos:" + gEcologico.getM());
                     break;
+
                 case "v":
-                    if(gEcologico == null){
-                        System.out.println("Primero debes crear el grafo de conectividad ecológica (comando c).");
-                    }else if(partes.length == 4){
-                        int idOrigen = Integer.parseInt(partes[1]);
-                        int idDestino = Integer.parseInt(partes[2]);
-                        String direccion = partes[3].toLowerCase();
-                        
-                    }else{
-                        System.out.println("Uso correcto: v <origen> <destino> <n|s>");
+                    if(gEcologico==null){
+                        System.out.println("Error, no se ha creado el grafo");
+                        break;
                     }
+
+                    // Comprobamos que el usuario haya introducido los 4 parámetros necesarios
+                    if(partes.length<4){
+                        System.out.println("Error. Formato incorrecto");
+                        break;
+                    }
+
+                    Vertex <Escala> origen = null;
+                    Vertex <Escala> destino = null;
+                    int idOrigen = Integer.parseInt(partes[1]);
+                    int idDestino = Integer.parseInt(partes[2]);
+                    Iterator<Vertex<Escala>> itBusqueda = gEcologico.getVertices();
+                    while(itBusqueda.hasNext()){
+                        Vertex<Escala> vectorAux = itBusqueda.next();
+                        if(vectorAux.getData().getId() == idOrigen) origen = vectorAux;
+                        if(vectorAux.getData().getId() == idDestino) destino = vectorAux;
+                    }
+                    String direccion = partes[3];
+                    boolean encontrado = false;
+
+                    if(origen==null || destino==null || (!direccion.equals("n") && !direccion.equals("s"))){
+                        System.out.println("Error, las escalas o la direccion no son correctas");
+                        break;
+                    }
+
+                    // Inicializo  los decoradores de los vertices
+                    Iterator<Vertex<Escala>> itDecV = gEcologico.getVertices();
+                    while(itDecV.hasNext()){
+                        Vertex<Escala> aux = itDecV.next();
+                        aux.setDecorator(new DecoradorVertice<>(aux.getData()));
+                    }
+                    
+                    Queue <Vertex<Escala>> q = new LinkedBlockingQueue<>();
+                    Vertex <Escala> u, v = null;
+                    Edge <Distancia> e = null;
+                    Iterator <Edge<Distancia>> iterador = null;
+                    ((DecoradorVertice<Escala>) origen.getDecorator()).setVisited(true);
+                    q.offer(origen);
+
+                    while(!q.isEmpty() && !encontrado){
+                        u = q.remove();
+                        iterador = gEcologico.incidentEdges(u);
+                        DecoradorVertice<Escala> decU = (DecoradorVertice<Escala>) u.getDecorator();
+
+                        while(iterador.hasNext() && !encontrado){
+                            e = iterador.next();
+                            v = gEcologico.opposite(u, e);
+                            DecoradorVertice<Escala> decV = (DecoradorVertice<Escala>) v.getDecorator();
+
+                            if(!decV.isVisited()){
+                                    if((direccion.equals("n") && v.getData().getLat() > u.getData().getLat()) || 
+                                    (direccion.equals("s") && v.getData().getLat() < u.getData().getLat())){
+                                        decV.setVisited(true);
+                                        decV.setParent(decU);
+                                        q.offer(v);
+
+                                        if(v.getData().getId() == destino.getData().getId()){
+                                            encontrado = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if(encontrado){
+                            mostrarCamino(gEcologico, destino);
+                        } else{
+                            System.out.println("No existe camino entre las escalas indicadas");
+                        }
                     break;
+
                 case "p":
-                    if(gEcologico == null){
-                        System.out.println("Primero debes crear el grafo de conectividad ecológica (comando c).");
-                    }else if(partes.length == 3){
-                        String origen = partes[1];
-                        String destino = partes[2];
-                        
-                    }else{
-                        System.out.println("Uso: p <origen> <destino>");
-                    }
+                    
                     
                     break;
                 case "s":
@@ -154,5 +212,49 @@ public class Practica4_EDa {
                     break;
             }
         }
+        
+        System.out.println(g.toString());
+        sc.close();
+    }
+    private static void mostrarCamino(Graph<Escala, Distancia> gEcologico, Vertex<Escala> destino){
+        DecoradorVertice<Escala> z = null;
+        Stack <Escala> p = new Stack<>();
+
+        //Obtenemos el decorador del destino
+        DecoradorVertice<Escala> decDestino = (DecoradorVertice<Escala>) destino.getDecorator();
+        if(decDestino != null){
+            p.push((Escala) decDestino.getData());
+            z = decDestino.getParent();
+        }
+
+        while(z!=null){
+            p.push((Escala) z.getData());
+            z = z.getParent();
+        }
+
+        int numEscalas = p.size();
+
+        // Imprimimos el camino scándolo de la pila
+        while(!p.isEmpty()){
+            Escala esc = p.pop();
+            System.out.println(esc.getNombre() + ", " + esc.getLat() + ", " + esc.getLon());
+            
+            //Si todavía quedan escalas en la pila, buscamos la arista haci ala siguiente
+            if(!p.isEmpty()){
+                Escala siguiente = p.peek();
+                Vertex<Escala> escActual = gEcologico.getVertex(esc.getID());
+                Vertex<Escala> escSiguiente = gEcologico.getVertex(siguiente.getID());
+
+                Iterator<Edge<Distancia>> itAristas = gEcologico.incidentEdges(escActual);
+                while(itAristas.hasNext()){
+                Edge<Distancia> arista = itAristas.next();
+
+                    if(gEcologico.opposite(escActual, arista).equals(escSiguiente)){
+                        System.out.println("Distancia: " + arista.getData().getValor() + " km");
+                    }
+                }
+            }
+        }
+        System.out.println("Nº escalas: " + numEscalas);
     }
 }
