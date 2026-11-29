@@ -131,7 +131,7 @@ public class Practica4_EDa {
                     }
 
                     // Comprobamos que el usuario haya introducido los 4 parámetros necesarios
-                    if(partes.length<4){
+                    if(partes.length!=4){
                         System.out.println("Error. Formato incorrecto");
                         break;
                     }
@@ -201,7 +201,51 @@ public class Practica4_EDa {
                     break;
 
                 case "p":
+                    if(gEcologico==null){
+                        System.out.println("Error, no se ha creado el grafo");
+                        break;
+                    }
+
+                    // Comprobamos que el usuario haya introducido los 4 parámetros necesarios
+                    if(partes.length!=3){
+                        System.out.println("Error. Formato incorrecto");
+                        break;
+                    }
                     
+                    origen = null;
+                    destino = null;
+                    idOrigen = Integer.parseInt(partes[1]);
+                    idDestino = Integer.parseInt(partes[2]);
+                    itBusqueda = gEcologico.getVertices();
+                    while(itBusqueda.hasNext()){
+                        Vertex<Escala> vectorAux = itBusqueda.next();
+                        if(vectorAux.getData().getId() == idOrigen) origen = vectorAux;
+                        if(vectorAux.getData().getId() == idDestino) destino = vectorAux;
+                    }
+                    
+                    if(origen == null || destino == null){
+                        System.out.println("Error, las ecalas indicadas no existen");
+                        break;
+                    }
+                    
+                    if(!esTipoValido(origen.getData()) || !esTipoValido(destino.getData())){
+                        System.out.println("Error, el origen y el destino deben ser de tipo parada o paso crítico");
+                        break;
+                    }
+                    
+                    Iterator<Vertex<Escala>> itDecP = gEcologico.getVertices();
+                    while(itDecP.hasNext()){
+                        Vertex<Escala> aux = itDecP.next();
+                        aux.setDecorator(new DecoradorVertice<>(aux.getData()));
+                    }
+                    
+                    boolean encontradoP = dfsEcologico(gEcologico, origen, destino);
+                    
+                    if(encontradoP){
+                        mostrarCamino(gEcologico, destino);
+                    }else{
+                        System.out.println("No existe camino que cumpla las condiciones entre las escalas indicadas");
+                    }
                     
                     break;
                 case "s":
@@ -257,4 +301,38 @@ public class Practica4_EDa {
         }
         System.out.println("Nº escalas: " + numEscalas);
     }
+    private static boolean dfsEcologico(Graph<Escala, Distancia> g, Vertex<Escala> actual, Vertex<Escala> destino){
+        DecoradorVertice<Escala> decActual = (DecoradorVertice<Escala>) actual.getDecorator();
+        decActual.setVisited(true);
+        
+        if(actual.equals(destino)){
+            return true;
+        }
+        
+        Iterator<Edge<Distancia>> itAristas = g.incidentEdges(actual);
+        
+        while(itAristas.hasNext()){
+            Edge<Distancia> arista = itAristas.next();
+            
+            if(arista.getData().getValor() < 500.0){
+                Vertex<Escala> vecino = g.opposite(actual, arista);
+                DecoradorVertice<Escala> decVecino = (DecoradorVertice<Escala>) vecino.getDecorator();
+                
+                if(!decVecino.isVisited() && esTipoValido(vecino.getData())){
+                    decVecino.setParent(decActual);
+                    
+                    if(dfsEcologico(g, vecino, destino)){
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+    
+    private static boolean esTipoValido(Escala e){
+        String tipo = e.getTipo().toString();
+        return tipo.equals("Parada_Occidental") || tipo.equals("Parada_Oriental") || tipo.equals("Parada_Africana") || tipo.equals("Paso_Critico") || tipo.equals("Paso_Critico_Occidental") || tipo.equals("Paso_Critico_Oriental");
+    }
+    
 }
